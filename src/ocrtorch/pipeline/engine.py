@@ -21,7 +21,18 @@ from ocrtorch.models.ppocrv6_det import PP_OCRv6MediumDet
 from ocrtorch.pipeline.db_postprocess import extract_boxes_from_prob_map, get_rotate_crop_image
 from ocrtorch.pipeline.reading_order import sort_reading_order
 
-PAGE3_TARGET_FIELDS = frozenset({"dates", "blood_pressure", "hemoglobin"})
+PAGE3_TARGET_FIELDS = frozenset({
+    "dates",
+    "blood_pressure",
+    "hemoglobin",
+    "weight",
+    "lila",
+    "fe_tablets",
+    "uterine_height",
+    "fetal_heartbeat",
+    "tetanus",
+    "height",
+})
 
 
 @dataclass

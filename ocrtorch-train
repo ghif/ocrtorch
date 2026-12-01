@@ -1,0 +1,7 @@
+ocrtorch-train \
+      --config configs/tpu_v6e.yaml \
+      --checkpoint artifacts/ppocrv6_medium_rec.pt \
+      --inference-yaml artifacts/inference.yml \
+      --train-manifest data/tpu/manifests/train.jsonl \
+      --val-manifest data/tpu/manifests/validation.jsonl \
+      --output-dir "artifacts/checkpoints/finetuned_tpu_v6e_$(date +%Y%m%d_%H%M%S)"
