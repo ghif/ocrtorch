@@ -39,3 +39,7 @@ ENV/
 /data/
 /artifacts/*
 !/artifacts/.gitkeep
+
+# Slidev dependencies & raw source video
+slides/node_modules/
+slides/*.mov

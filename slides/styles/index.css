@@ -1,0 +1,240 @@
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+/* ==========================================================================
+   Three-Layer Token System: Google Material 3 Dark (Pure Black Canvas)
+   Layer 1: Primitives → Layer 2: Semantic → Layer 3: Component
+   Zero violet/purple per Google Core 4 & tasteskill 2.5.
+   ========================================================================== */
+:root {
+  /* Layer 1: Primitives — Google Neutral Dark */
+  --g-black: #000000;
+  --g-surface-0: #0B0D0F;
+  --g-surface-1: #111315;
+  --g-surface-2: #171A1E;
+  --g-surface-3: #1E2228;
+  --g-outline: #3C4043;       /* Google Grey 700 */
+  --g-outline-var: #282C34;   /* Hairline divider */
+  --g-white: #FFFFFF;
+  --g-grey-200: #E8EAED;      /* Google dark-mode body ink */
+  --g-grey-500: #9AA0A6;      /* Google dark-mode muted ink */
+  --g-grey-700: #5F6368;      /* Google subtle ink */
+
+  /* Layer 1: Primitives — Google Core 4 (Brand + M3 Dark Tonal Pair) */
+  --g-blue-core: #4285F4;
+  --g-blue: #8AB4F8;
+  --g-red-core: #EA4335;
+  --g-red: #F28B82;
+  --g-yellow-core: #FBBC04;
+  --g-yellow: #FDD663;
+  --g-green-core: #34A853;
+  --g-green: #81C995;
+
+  /* Layer 2: Semantic Aliases */
+  --bg: var(--g-black);
+  --surface: var(--g-surface-1);
+  --surface-high: var(--g-surface-2);
+  --surface-highest: var(--g-surface-3);
+  --border: var(--g-outline-var);
+  --border-strong: var(--g-outline);
+  --ink: var(--g-white);
+  --ink-body: var(--g-grey-200);
+  --ink-muted: var(--g-grey-500);
+  --ink-subtle: var(--g-grey-700);
+  --accent: var(--g-blue);
+  --accent-core: var(--g-blue-core);
+
+  /* Layer 3: Component Tokens */
+  --card-bg: var(--surface);
+  --card-border: var(--border);
+  --card-radius: 14px;
+  --table-head-bg: var(--surface-high);
+  --table-row-hover: rgba(138, 180, 248, 0.06);
+  --table-row-highlight: rgba(138, 180, 248, 0.11);
+}
+
+html, body, #app, .slidev-layout {
+  background-color: var(--bg) !important;
+  color: var(--ink-body) !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.slidev-layout {
+  padding: 0 !important;
+  height: 100%;
+  width: 100%;
+}
+
+.font-mono, code, pre, .katex {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.slidev-layout h1,
+.slidev-layout h2,
+.slidev-layout h3,
+.slidev-layout p,
+.slidev-layout ul,
+.slidev-layout ol {
+  margin-top: 0;
+}
+
+.slidev-layout a {
+  color: var(--g-blue);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(138, 180, 248, 0.35);
+  transition: border-color 180ms ease, color 180ms ease;
+}
+
+.slidev-layout a:hover {
+  color: #AECBFA;
+  border-bottom-color: #AECBFA;
+}
+
+/* Iconic 4-segment Google brand bar */
+.google-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 3px;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+.google-bar > span:nth-child(1) { background: var(--g-blue-core); }
+.google-bar > span:nth-child(2) { background: var(--g-red-core); }
+.google-bar > span:nth-child(3) { background: var(--g-yellow-core); }
+.google-bar > span:nth-child(4) { background: var(--g-green-core); }
+
+/* Vertical 4-segment Google brand bar */
+.google-bar-vertical {
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+  width: 4px;
+}
+.google-bar-vertical > span:nth-child(1) { background: var(--g-blue-core); }
+.google-bar-vertical > span:nth-child(2) { background: var(--g-red-core); }
+.google-bar-vertical > span:nth-child(3) { background: var(--g-yellow-core); }
+.google-bar-vertical > span:nth-child(4) { background: var(--g-green-core); }
+
+/* Subtle hover micro-interaction (tasteskill rule) */
+.hover-m3 {
+  transition: border-color 200ms ease, background-color 200ms ease, transform 200ms ease;
+}
+.hover-m3:hover {
+  border-color: var(--g-outline);
+  background-color: var(--g-surface-2);
+  transform: translateY(-2px);
+}
+
+/* Restrained code block styling */
+.slidev-layout pre.shiki {
+  background-color: var(--g-surface-0) !important;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px !important;
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+  margin: 0 !important;
+}
+
+/* Material 3 Dark table styling */
+.deck-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.deck-table thead th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--g-grey-200);
+  background-color: var(--table-head-bg);
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.deck-table tbody td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--g-grey-200);
+  vertical-align: middle;
+}
+
+.deck-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.deck-table tbody tr:hover td {
+  background-color: var(--table-row-hover);
+}
+
+.deck-table tbody tr.highlight-row td {
+  background-color: var(--table-row-highlight);
+  color: var(--g-white);
+}
+
+/* KaTeX dark mode polish */
+.katex-display {
+  margin: 0.45em 0 !important;
+}
+.katex {
+  color: var(--g-grey-200) !important;
+  font-size: 0.94em !important;
+}
+
+/* Restrained subtle transitions */
+.slidev-vclick-target {
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+.slidev-vclick-hidden {
+  opacity: 0 !important;
+  transform: translateY(6px);
+}
+
+/* Fix Slidev v51 closed quick-goto drawer bleeding downward into viewport */
+div.fixed.right-5.-top-20 {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  max-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* Preserve code indentation and newlines inside TerminalBlock */
+.terminal-code,
+.terminal-code > div,
+.terminal-code > pre {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+  margin: 0 !important;
+}
+
+/* Seamless Shiki fenced code blocks inside TerminalBlock */
+.terminal-code .slidev-code-wrapper,
+.terminal-code pre.shiki {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 1.55 !important;
+  overflow: visible !important;
+}
+
+.terminal-code pre.shiki code {
+  white-space: pre !important;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+}
