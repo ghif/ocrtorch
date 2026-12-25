@@ -21,9 +21,16 @@ const heading = computed(() => props.title || ($frontmatter as any)?.title || ''
 const sub = computed(() => props.subtitle || ($frontmatter as any)?.subtitle || '')
 const eye = computed(() => props.eyebrow || ($frontmatter as any)?.eyebrow || '')
 const src = computed(() => props.source || ($frontmatter as any)?.source || '')
-const vid = computed(() => props.video || ($frontmatter as any)?.video || '')
-const vidPoster = computed(() => props.poster || ($frontmatter as any)?.poster || '')
-const img = computed(() => props.image || ($frontmatter as any)?.image || '')
+const withBase = (p?: string) => {
+  if (!p || /^https?:\/\//.test(p)) return p || ''
+  const base = import.meta.env.BASE_URL || '/'
+  if (base !== '/' && p.startsWith(base)) return p
+  return `${base.replace(/\/$/, '')}/${p.replace(/^\//, '')}`
+}
+
+const vid = computed(() => withBase(props.video || ($frontmatter as any)?.video))
+const vidPoster = computed(() => withBase(props.poster || ($frontmatter as any)?.poster))
+const img = computed(() => withBase(props.image || ($frontmatter as any)?.image))
 const progressPct = computed(() => {
   const cur = $slidev?.nav?.currentPage || 1
   const tot = $slidev?.nav?.total || 1
