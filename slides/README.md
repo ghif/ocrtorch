@@ -1,6 +1,6 @@
-# TorchTPU Unleashed — Slidev Deck
+# Smaller Is Better: Unleashing TorchTPU for Fast, Compact OCR Fine-Tuning
 
-Slidev recreation of **TorchTPU Unleashed: Efficient OCR Finetuning for Clinical Handwriting** (DevFest Bali 2026, Muhammad Ghifary, Ph.D.).
+Slidev deck for **Smaller Is Better: Unleashing TorchTPU for Fast, Compact OCR Fine-Tuning** (DevFest Bali 2026, Muhammad Ghifary, Ph.D.).
 
 ## Commands
 

@@ -84,7 +84,7 @@ const progressPct = computed(() => {
           <span class="w-1 h-1 rounded-full bg-[#FBBC04]" />
           <span class="w-1 h-1 rounded-full bg-[#34A853]" />
         </span>
-        TorchTPU Unleashed · DevFest Bali 2026
+        Smaller Is Better · DevFest Bali 2026
       </span>
       <span class="tabular-nums text-[#9AA0A6]">{{ $slidev.nav.currentPage }} / {{ $slidev.nav.total }}</span>
     </footer>

@@ -1,6 +1,6 @@
 ---
 theme: default
-title: TorchTPU Unleashed — Efficient OCR Finetuning for Clinical Handwriting
+title: "Smaller Is Better: Unleashing TorchTPU for Fast, Compact OCR Fine-Tuning"
 info: |
   DevFest Bali 2026
   Muhammad Ghifary, Ph.D. · Google Developer Expert AI/ML

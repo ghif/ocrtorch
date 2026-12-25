@@ -6,7 +6,7 @@ author: Muhammad Ghifary, Ph.D.
 role: Google Developer Expert AI/ML
 ---
 
-TorchTPU Unleashed: Efficient OCR<br />Finetuning for Clinical Handwriting
+Smaller Is Better: Unleashing TorchTPU<br />for Fast, Compact OCR Fine-Tuning
 
 <!--
 Welcome everyone to DevFest Bali 2026! Today we walk through running native PyTorch on Cloud TPUs via TorchTPU, applied to efficient clinical handwriting OCR fine-tuning.
