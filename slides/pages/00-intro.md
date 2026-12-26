@@ -22,7 +22,7 @@ ratio: 45-55
   <div class="rounded-[14px] bg-[#111315] border border-[#282C34] p-5">
     <div class="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8AB4F8] mb-2">Current Role</div>
     <ul class="space-y-1.5 text-[14px] text-[#E8EAED] pl-4 m-0 list-disc marker:text-[#8AB4F8]">
-      <li>Technology Strategy &amp; Transformation — <strong>Bit.Health</strong></li>
+      <li>Technology Strategy &amp; Transformation — <strong>BitHealth</strong></li>
       <li>AI Technical Architecture &amp; Readiness Specialist — <strong>OUCRU</strong></li>
     </ul>
   </div>
