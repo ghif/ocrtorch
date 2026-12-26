@@ -110,13 +110,13 @@ Structural comparison: GPUs pack many SMs with CUDA/Tensor cores; TPUs pair gian
 ---
 layout: media-frame
 eyebrow: 02 · Analogy
-title: GPU vs TPU — The Bandung Kitchen Analogy
-subtitle: "Restaurant A: The Bandung Pujasera (GPU) vs. Restaurant B: The 'Surabi' Factory (TPU)"
-image: /assets/images/gpu-vs-tpu-analogy.png
+title: GPU vs TPU — The Bali Warung Analogy
+subtitle: "Warung A: Pasar Malam Nasi Campur (GPU) vs. Warung B: Sate Lilit Factory (TPU)"
+image: /assets/images/gpu-vs-tpu-bali.png
 ---
 
 <!--
-GPUs excel at diverse parallel tasks like a food court; TPUs excel at massive uniform matmuls like a specialized Surabi factory.
+GPUs excel at diverse parallel tasks like a bustling Balinese Pasar Malam; TPUs excel at massive uniform matrix multiplications like a synchronized Sate Lilit assembly line.
 -->
 ---
 layout: media-frame
