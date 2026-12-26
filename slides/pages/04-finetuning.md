@@ -260,7 +260,7 @@ with torch.autocast(
     device_type=device.type,
     dtype=torch.bfloat16,
 ):
-    logits = model(images)  # [64, 40, 18710]
+logits = model(images)  # [64, 40, 18710]
 
 log_probs = (
     logits.float()
