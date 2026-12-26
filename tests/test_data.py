@@ -20,8 +20,8 @@ def test_resize_rec_image_dimensions_and_normalization():
     assert resized_w == 96
     # Values normalized to [-1, 1]
     assert np.all(tensor >= -1.0) and np.all(tensor <= 1.0)
-    # Right padding area should be -1.0 (from 0.0 before norm)
-    assert np.allclose(tensor[:, :, resized_w:], -1.0)
+    # Right padding area should be 0.0 (matching PaddleX OCRReisizeNormImg)
+    assert np.allclose(tensor[:, :, resized_w:], 0.0)
 
 
 def test_to_torch_tensor():

@@ -25,8 +25,41 @@ from ocrtorch.domain.metrics import (
 
 PROMPT = (
     "Transcribe the exact handwritten text shown in this word crop image. "
-    "Return only the transcribed text itself, with no quotes, markdown, or explanation."
+    'Return JSON matching {"transcription": "<text>"} with only the transcribed text.'
 )
+
+TRANSCRIPTION_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {"transcription": {"type": "STRING"}},
+    "required": ["transcription"],
+}
+
+
+def extract_transcription(resp: object) -> str:
+    """Extract transcription from non-thought response parts and structured JSON."""
+    candidates = getattr(resp, "candidates", None) or []
+    chunks: list[str] = []
+    if candidates:
+        content = getattr(candidates[0], "content", None)
+        parts = getattr(content, "parts", None) or []
+        for part in parts:
+            if getattr(part, "thought", False):
+                continue
+            part_text = getattr(part, "text", None)
+            if part_text:
+                chunks.append(part_text)
+    raw_text = ("".join(chunks) if chunks else (getattr(resp, "text", None) or "")).strip()
+    if "{" in raw_text and "}" in raw_text:
+        start, end = raw_text.find("{"), raw_text.rfind("}")
+        try:
+            payload = json.loads(raw_text[start : end + 1])
+            if isinstance(payload, dict) and "transcription" in payload:
+                raw_text = str(payload["transcription"]).strip()
+        except json.JSONDecodeError:
+            pass
+    if len(raw_text) >= 2 and ((raw_text[0] == raw_text[-1] == '"') or (raw_text[0] == raw_text[-1] == "'")):
+        raw_text = raw_text[1:-1].strip()
+    return raw_text
 
 
 def _load_dotenv_if_needed(paths: Sequence[Path]) -> None:
@@ -71,12 +104,23 @@ def infer_one(
     client: genai.Client,
     model: str,
     image_path: str,
-    max_output_tokens: int = 1024,
+    max_output_tokens: int = 4096,
+    thinking_level: str = "LOW",
     retries: int = 4,
 ) -> tuple[str, float]:
     """Run single-image OCR inference and return (prediction, latency_ms)."""
     img_bytes = Path(image_path).read_bytes()
     mime_type = "image/png" if image_path.lower().endswith(".png") else "image/jpeg"
+    config_kwargs: dict[str, object] = {
+        "temperature": 0.0,
+        "max_output_tokens": max_output_tokens,
+        "response_mime_type": "application/json",
+        "response_schema": TRANSCRIPTION_SCHEMA,
+    }
+    thinking_cls = getattr(types, "ThinkingConfig", None)
+    if thinking_cls is not None and thinking_level:
+        config_kwargs["thinking_config"] = thinking_cls(thinking_level=thinking_level)
+
     last_exc: Exception | None = None
     for attempt in range(retries):
         try:
@@ -87,16 +131,10 @@ def infer_one(
                     types.Part.from_bytes(data=img_bytes, mime_type=mime_type),
                     PROMPT,
                 ],
-                config=types.GenerateContentConfig(
-                    temperature=0.0,
-                    max_output_tokens=max_output_tokens,
-                ),
+                config=types.GenerateContentConfig(**config_kwargs),
             )
             latency_ms = (time.perf_counter() - req_start) * 1000.0
-            text = (resp.text or "").strip()
-            if len(text) >= 2 and ((text[0] == text[-1] == '"') or (text[0] == text[-1] == "'")):
-                text = text[1:-1].strip()
-            return text, round(latency_ms, 2)
+            return extract_transcription(resp), round(latency_ms, 2)
         except Exception as exc:
             last_exc = exc
             time.sleep(min(2.0 ** attempt, 8.0))
@@ -182,7 +220,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--image-dir", type=Path, default=Path("/Users/mghifary/Work/Code/AI/data/18478741/RxHandBD/Test_Set"))
     parser.add_argument("--manifest", type=Path, default=None)
     parser.add_argument("--workers", type=int, default=12)
-    parser.add_argument("--max-output-tokens", type=int, default=1024)
+    parser.add_argument("--max-output-tokens", type=int, default=4096)
+    parser.add_argument("--thinking-level", type=str, default="LOW", help="Gemini thinking level (e.g. LOW, MEDIUM, HIGH)")
     parser.add_argument("--log-every", type=int, default=50, help="Persist rolling metrics every N completed items")
     parser.add_argument("--checkpoint-jsonl", type=Path, default=Path("ocrtorch/artifacts/gemini_3_8_flash_test_intermediate.jsonl"))
     parser.add_argument("--predictions-csv", type=Path, default=Path("ocrtorch/artifacts/gemini_3_8_flash_test_predictions.csv"))
@@ -212,7 +251,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         with args.checkpoint_jsonl.open("a", encoding="utf-8") as ckpt_file:
             with ThreadPoolExecutor(max_workers=args.workers) as pool:
                 future_to_idx = {
-                    pool.submit(infer_one, client, args.model, rows[idx]["image"], args.max_output_tokens): idx
+                    pool.submit(
+                        infer_one,
+                        client,
+                        args.model,
+                        rows[idx]["image"],
+                        args.max_output_tokens,
+                        args.thinking_level,
+                    ): idx
                     for idx in pending_indices
                 }
                 for fut in as_completed(future_to_idx):

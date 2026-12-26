@@ -20,6 +20,7 @@ from ocrtorch.models.ppocrv6 import PP_OCRv6MediumRec
 from ocrtorch.models.ppocrv6_det import PP_OCRv6MediumDet
 from ocrtorch.pipeline.db_postprocess import extract_boxes_from_prob_map, get_rotate_crop_image
 from ocrtorch.pipeline.reading_order import sort_reading_order
+from ocrtorch.pipeline.uvdoc import UVDocPreprocessor
 
 PAGE3_TARGET_FIELDS = frozenset({
     "dates",
@@ -55,17 +56,37 @@ class OCRPageResult:
     t_rec_ms: float
     t_total_ms: float
     original_size: tuple[int, int]
+    t_uvdoc_ms: float = 0.0
 
 
 def resize_image_det(
     img: np.ndarray,
-    max_side_len: int = 960,
+    max_side_len: int | None = None,
+    limit_side_len: int = 64,
+    limit_type: str = "min",
+    max_side_limit: int = 4000,
 ) -> tuple[np.ndarray, tuple[int, int]]:
-    """Resize RGB image so max side <= max_side_len and dimensions are multiples of 32."""
+    """Resize BGR/RGB image matching PaddleX DetResizeForTest (multiple of 32)."""
     h, w = img.shape[:2]
-    ratio = float(max_side_len) / max(h, w) if max(h, w) > max_side_len else 1.0
-    resize_h = max(int(round((h * ratio) / 32) * 32), 32)
-    resize_w = max(int(round((w * ratio) / 32) * 32), 32)
+    if max_side_len is not None:
+        ratio = float(max_side_len) / max(h, w) if max(h, w) > max_side_len else 1.0
+    elif limit_type == "min":
+        ratio = float(limit_side_len) / min(h, w) if min(h, w) < limit_side_len else 1.0
+    elif limit_type == "max":
+        ratio = float(limit_side_len) / max(h, w) if max(h, w) > limit_side_len else 1.0
+    else:
+        ratio = 1.0
+
+    resize_h = int(h * ratio)
+    resize_w = int(w * ratio)
+    if max(resize_h, resize_w) > max_side_limit:
+        cap_ratio = float(max_side_limit) / max(resize_h, resize_w)
+        resize_h, resize_w = int(resize_h * cap_ratio), int(resize_w * cap_ratio)
+
+    resize_h = max(int(round(resize_h / 32) * 32), 32)
+    resize_w = max(int(round(resize_w / 32) * 32), 32)
+    if resize_h == h and resize_w == w:
+        return img, (h, w)
     resized_img = cv2.resize(img, (resize_w, resize_h))
     return resized_img, (h, w)
 
@@ -122,12 +143,14 @@ class RoutedOCRRecognizer:
         device: torch.device | str,
         page3_model: PP_OCRv6MediumRec | None = None,
         target_fields: frozenset[str] = PAGE3_TARGET_FIELDS,
+        route_pages: frozenset[str] = frozenset({"page3"}),
     ):
         self.device = torch.device(device)
         self.characters = characters
         self.base_model = base_model.to(self.device).eval()
         self.page3_model = page3_model.to(self.device).eval() if page3_model is not None else None
         self.target_fields = target_fields
+        self.route_pages = route_pages
 
     @classmethod
     def from_checkpoints(
@@ -160,10 +183,11 @@ class RoutedOCRRecognizer:
         )
 
     def select_route(self, page_id: str | None, field: str | None) -> str:
-        """Select 'page3_finetuned' for page3 target fields, else 'base'."""
+        """Select 'page3_finetuned' for configured pages & target fields, else 'base'."""
+        page_match = "*" in self.route_pages or (page_id in self.route_pages)
         if (
             self.page3_model is not None
-            and page_id == "page3"
+            and page_match
             and (field in self.target_fields or field == "__all__")
         ):
             return "page3_finetuned"
@@ -233,10 +257,12 @@ class OCRPipeline:
         self,
         det_model: PP_OCRv6MediumDet,
         recognizer: RoutedOCRRecognizer,
+        uvdoc: UVDocPreprocessor | None = None,
     ):
         self.device = recognizer.device
         self.det_model = det_model.to(self.device).eval()
         self.recognizer = recognizer
+        self.uvdoc = uvdoc
 
     @classmethod
     def from_checkpoints(
@@ -246,6 +272,9 @@ class OCRPipeline:
         inference_yaml: Path | str,
         page3_rec_checkpoint: Path | str | None = None,
         device: torch.device | str = "cpu",
+        target_fields: frozenset[str] | set[str] = PAGE3_TARGET_FIELDS,
+        use_uvdoc: bool = False,
+        uvdoc_model_dir: Path | str | None = None,
     ) -> "OCRPipeline":
         det_model = PP_OCRv6MediumDet()
         det_state = torch.load(det_checkpoint, map_location="cpu", weights_only=True)
@@ -255,8 +284,10 @@ class OCRPipeline:
             inference_yaml=inference_yaml,
             device=device,
             page3_checkpoint=page3_rec_checkpoint,
+            target_fields=frozenset(target_fields),
         )
-        return cls(det_model=det_model, recognizer=recognizer)
+        uvdoc = UVDocPreprocessor(model_dir=uvdoc_model_dir) if use_uvdoc else None
+        return cls(det_model=det_model, recognizer=recognizer, uvdoc=uvdoc)
 
     @torch.no_grad()
     def process_page(
@@ -266,11 +297,15 @@ class OCRPipeline:
         roi_config: dict[str, list[float] | list[list[float]]] | None = None,
         field_router: Callable[[str | None, np.ndarray, Image.Image], str | None] | None = None,
         route_all_page3: bool = False,
-        box_thresh: float = 0.45,
-        det_thresh: float = 0.2,
-        unclip_ratio: float = 1.4,
-        max_side_len: int = 960,
-        batch_size: int = 16,
+        box_thresh: float = 0.6,
+        det_thresh: float = 0.3,
+        unclip_ratio: float = 1.5,
+        max_candidates: int = 3000,
+        max_side_len: int | None = None,
+        limit_side_len: int = 64,
+        limit_type: str = "min",
+        max_side_limit: int = 4000,
+        batch_size: int = 1,
     ) -> OCRPageResult:
         """Run full-page detection, cropping, reading-order sorting, and routed recognition."""
         t_start = time.perf_counter()
@@ -280,9 +315,21 @@ class OCRPipeline:
         else:
             rgb_np = image_input if image_input.ndim == 3 else cv2.cvtColor(image_input, cv2.COLOR_GRAY2RGB)
 
+        t_uvdoc_ms = 0.0
+        if self.uvdoc is not None:
+            t0_uv = time.perf_counter()
+            rgb_np = self.uvdoc.dewarp(rgb_np)
+            t_uvdoc_ms = (time.perf_counter() - t0_uv) * 1000.0
+
         orig_h, orig_w = rgb_np.shape[:2]
         bgr_np = rgb_np[:, :, ::-1]
-        resized_img, orig_shape = resize_image_det(bgr_np, max_side_len=max_side_len)
+        resized_img, orig_shape = resize_image_det(
+            bgr_np,
+            max_side_len=max_side_len,
+            limit_side_len=limit_side_len,
+            limit_type=limit_type,
+            max_side_limit=max_side_limit,
+        )
         norm_det = torch.from_numpy(normalize_det_image(resized_img)).to(self.device)
 
         t0_det = time.perf_counter()
@@ -294,6 +341,7 @@ class OCRPipeline:
             orig_shape,
             thresh=det_thresh,
             box_thresh=box_thresh,
+            max_candidates=max_candidates,
             unclip_ratio=unclip_ratio,
         )
         sorted_boxes, sorted_scores, _ = sort_reading_order(boxes, det_scores)
@@ -310,7 +358,9 @@ class OCRPipeline:
                 field_name = field_router(page_id, box, crop_pil)
             elif roi_config is not None:
                 field_name = match_box_to_roi(box, (orig_w, orig_h), roi_config)
-            elif route_all_page3 and page_id == "page3":
+            elif route_all_page3 and (
+                "*" in self.recognizer.route_pages or page_id in self.recognizer.route_pages
+            ):
                 field_name = "__all__"
             fields.append(field_name)
 
@@ -348,7 +398,30 @@ class OCRPipeline:
             t_rec_ms=t_rec_ms,
             t_total_ms=t_total_ms,
             original_size=(orig_w, orig_h),
+            t_uvdoc_ms=t_uvdoc_ms,
         )
+
+    def process_book(
+        self,
+        pages: list[tuple[str, Image.Image | np.ndarray]],
+        roi_configs_by_page: dict[str, dict[str, list[float] | list[list[float]]]] | None = None,
+        route_all_page3: bool = False,
+        **kwargs,
+    ) -> list[OCRPageResult]:
+        """Run process_page across a sequence of (page_id, image) pairs."""
+        results: list[OCRPageResult] = []
+        for page_id, image in pages:
+            roi_cfg = roi_configs_by_page.get(page_id) if roi_configs_by_page else None
+            results.append(
+                self.process_page(
+                    image,
+                    page_id=page_id,
+                    roi_config=roi_cfg,
+                    route_all_page3=route_all_page3,
+                    **kwargs,
+                )
+            )
+        return results
 
     def recognize_crops(
         self,

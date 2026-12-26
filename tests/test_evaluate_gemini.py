@@ -67,7 +67,13 @@ def test_intermediate_persistence_latency_and_error_retry(tmp_path: Path, monkey
     summary_json = tmp_path / "summary.json"
     called_images: list[str] = []
 
-    def fake_infer_one(_client, _model, image_path: str, _max_tokens: int = 1024) -> tuple[str, float]:
+    def fake_infer_one(
+        _client,
+        _model,
+        image_path: str,
+        _max_tokens: int = 4096,
+        _thinking_level: str = "LOW",
+    ) -> tuple[str, float]:
         called_images.append(Path(image_path).name)
         return "Losita", 240.0
 
@@ -106,3 +112,35 @@ def test_intermediate_persistence_latency_and_error_retry(tmp_path: Path, monkey
     assert len(rows) == 2
     assert rows[0]["latency_ms"] == "120.0"
     assert rows[1]["latency_ms"] == "240.0"
+
+
+def test_extract_transcription_filters_thought_parts_and_parses_json() -> None:
+    class FakePart:
+        def __init__(self, text: str, thought: bool = False) -> None:
+            self.text = text
+            self.thought = thought
+
+    class FakeContent:
+        def __init__(self, parts) -> None:
+            self.parts = parts
+
+    class FakeCandidate:
+        def __init__(self, parts) -> None:
+            self.content = FakeContent(parts)
+
+    class FakeResp:
+        def __init__(self, parts, text: str = "") -> None:
+            self.candidates = [FakeCandidate(parts)]
+            self.text = text
+
+    resp = FakeResp(
+        parts=[
+            FakePart("Wait, could it be Naproxen?", thought=True),
+            FakePart('{"transcription": "Naproxen"}', thought=False),
+        ],
+        text="Wait, could it be Naproxen?",
+    )
+    assert evaluate_gemini.extract_transcription(resp) == "Naproxen"
+
+    plain_resp = FakeResp(parts=[FakePart('"Losita"', thought=False)])
+    assert evaluate_gemini.extract_transcription(plain_resp) == "Losita"

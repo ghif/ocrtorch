@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import cv2
 import numpy as np
 import torch
 from PIL import Image
@@ -14,7 +15,7 @@ def resize_rec_image(
     max_image_width: int = 3200,
     dynamic_width: bool = False,
 ) -> tuple[np.ndarray, int]:
-    """PP-OCR RecResizeImg behavior: BGR, fit-height, right-pad, [-1, 1], CHW."""
+    """PP-OCR RecResizeImg behavior: BGR, fit-height, right-pad with 0.0 after [-1, 1] norm, CHW."""
     if isinstance(image, Image.Image):
         rgb = np.asarray(image.convert("RGB"))
         image = rgb[:, :, ::-1]  # PaddleOCR DecodeImage uses BGR.
@@ -27,15 +28,12 @@ def resize_rec_image(
     proportional_w = max(1, int(np.ceil(image_height * w / h)))
     target_width = min(max_image_width, max(image_width, proportional_w)) if dynamic_width else image_width
     resized_w = min(target_width, proportional_w)
-    resized = Image.fromarray(image.astype(np.uint8)).resize(
-        (resized_w, image_height), Image.Resampling.BILINEAR
-    )
-    resized = np.asarray(resized, dtype=np.float32)
-    canvas = np.zeros((image_height, target_width, 3), dtype=np.float32)
-    canvas[:, :resized_w] = resized
-    canvas = canvas / 255.0
-    canvas = (canvas - 0.5) / 0.5
-    return np.transpose(canvas, (2, 0, 1)), resized_w
+    resized = cv2.resize(image, (resized_w, image_height), interpolation=cv2.INTER_LINEAR)
+    resized_chw = np.transpose(resized.astype(np.float32), (2, 0, 1)) / 255.0
+    resized_chw = (resized_chw - 0.5) / 0.5
+    canvas = np.zeros((3, image_height, target_width), dtype=np.float32)
+    canvas[:, :, :resized_w] = resized_chw
+    return canvas, resized_w
 
 
 def to_torch_tensor(image: Image.Image | np.ndarray) -> torch.Tensor:

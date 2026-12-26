@@ -69,10 +69,10 @@ def get_mini_boxes(contour: np.ndarray) -> tuple[np.ndarray, float]:
 def extract_boxes_from_prob_map(
     prob_map: np.ndarray,
     orig_shape: tuple[int, int],
-    thresh: float = 0.2,
-    box_thresh: float = 0.45,
-    max_candidates: int = 1000,
-    unclip_ratio: float = 1.4,
+    thresh: float = 0.3,
+    box_thresh: float = 0.6,
+    max_candidates: int = 3000,
+    unclip_ratio: float = 1.5,
     min_size: int = 3,
 ) -> tuple[list[np.ndarray], list[float]]:
     """Extract bounding polygons and confidence scores from probability heatmap."""

@@ -181,7 +181,7 @@ Before introducing any fine-tuning, we test whether out-of-the-box models alread
 ![RxHandBD sample input crops and ground-truth handwriting labels](figures/fig_rxhandbd_examples.png)
 *Figure 2b: Representative RxHandBD held-out test crops (`128 × 128` px) paired with their ground-truth handwriting labels.*
 
-We evaluated two zero-shot baselines on the **1,115-crop Held-Out Test Set**: `PP-OCRv6_medium_rec` locally on Apple M4 Pro MPS (`batch_size=64`), and **`gemini-3.8-flash`** (`temperature=0.0`, 12 concurrent cloud workers via Google AI Studio; `artifacts/gemini_3_8_flash_eval.json`).
+We evaluated two zero-shot baselines on the **1,115-crop Held-Out Test Set**: `PP-OCRv6_medium_rec` locally on Apple M4 Pro MPS (`batch_size=64`), and **`gemini-3.8-flash`** (`temperature=0.0`, `thinking_level="LOW"`, structured JSON output, 12 concurrent cloud workers via Google AI Studio; `artifacts/gemini_3_8_flash_eval.json`).
 
 Across all evaluations, we report four corpus-level OCR metrics. Let $r_i$ and $y_i$ denote the raw reference and predicted transcripts for crop $i$, and let $\tilde{r}_i, \tilde{y}_i$ denote their case-folded, whitespace-collapsed forms (`normalize_text`):
 - **Raw Exact Match (`Raw EM`):** Fraction of crops with exact character-for-character equality ($r_i = y_i$).
@@ -194,11 +194,11 @@ $$\text{CER} = \frac{\sum_{i=1}^{N} d_{\text{edit}}(\tilde{r}_i, \tilde{y}_i)}{\
 | Model | Deployment / Footprint | Raw EM | Norm EM | CER ↓ | Word Acc (`1 - WER`) ↑ | Latency / Crop | Throughput (`N=1,115`) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **PP-OCRv6 Zero-Shot** | Local M4 Pro MPS (`34.5M`) | 28.16% | 32.65% | 34.48% | 28.94% | **`6.67 ms`** | **`150.0 img/s`** (`7.43 s`) |
-| **Gemini-3.8-Flash Zero-Shot** | Cloud API (12 workers) | **37.85%** | **43.77%** | 42.10%¹ | 21.26%¹ | `11,798.9 ms` *(p50 `13.20 s`, p99 `22.71 s`)* | `1.01 img/s` (`1,104.91 s`) |
+| **Gemini-3.8-Flash Zero-Shot** | Cloud API (12 workers) | **37.85%** | **44.04%** | **30.23%** | **36.38%** | `21,020.8 ms` *(p50 `15.52 s`, p99 `53.85 s`)* | `0.56 img/s` (`1,974.59 s`) |
 
-*Table 2: Zero-shot Held-Out Test Set (`N = 1,115`) baseline comparing pretrained `PP-OCRv6_medium_rec` against `gemini-3.8-flash`. ¹Includes one hard crop (`Naproxen`) where `gemini-3.8-flash` entered an unbounded reasoning loop in its text output even at `max_output_tokens=8192`.*
+*Table 2: Zero-shot Held-Out Test Set (`N = 1,115`) baseline comparing pretrained `PP-OCRv6_medium_rec` against `gemini-3.8-flash`.*
 
-Neither zero-shot option is viable on its own: pretrained `PP-OCRv6` meets local latency and PHI privacy constraints (`6.67 ms/crop`) but struggles on handwritten strokes, whereas `gemini-3.8-flash` improves exact match by `+11.12 pp` at the cost of **~1,770× higher per-crop latency**, cloud PHI exposure, and occasional reasoning-loop or word-substitution errors (`"Bishop"`, `"for a few"`, `"proposing"`). This gap directly motivates **domain-specific post-training of `PP-OCRv6`**.
+Neither zero-shot option is viable on its own: pretrained `PP-OCRv6` meets local latency and PHI privacy constraints (`6.67 ms/crop`) but struggles on handwritten strokes, whereas `gemini-3.8-flash` improves exact match by `+11.39 pp` at the cost of **~3,152× higher per-crop latency**, cloud PHI exposure, and occasional word-substitution hallucinations (`"Bishop"`, `"for a few"`). This gap directly motivates **domain-specific post-training of `PP-OCRv6`**.
 
 ---
 
@@ -339,15 +339,15 @@ Returning to the motivating question from Table 2, Table 7 compares the fine-tun
 | Model | Deployment / Footprint | Raw EM | Norm EM | CER ↓ | Word Acc (`1 - WER`) ↑ | Latency / Crop | Throughput (`N=1,115`) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **PP-OCRv6 Zero-Shot** | Local M4 Pro MPS (`34.5M`) | 28.16% | 32.65% | 34.48% | 28.94% | `6.67 ms` | `150.0 img/s` (`7.43 s`) |
-| **Gemini-3.8-Flash Zero-Shot** | Cloud API (12 workers) | **37.85%** | 43.77% | 42.10%¹ | 21.26%¹ | `11,798.9 ms` *(p50 `13.20 s`, p99 `22.71 s`)* | `1.01 img/s` (`1,104.91 s`) |
+| **Gemini-3.8-Flash Zero-Shot** | Cloud API (12 workers) | **37.85%** | 44.04% | 30.23% | 36.38% | `21,020.8 ms` *(p50 `15.52 s`, p99 `53.85 s`)* | `0.56 img/s` (`1,974.59 s`) |
 | **PP-OCRv6 Fine-Tuned (`v5e1` Hybrid)** | Local M4 Pro MPS (`34.5M`) | 37.58% | **46.91%** | **25.47%** | **42.36%** | **`6.91 ms`** | **`144.8 img/s`** (`7.70 s`) |
 
-*Table 7: Post-training payoff on the Held-Out Test Set (`N = 1,115`) compared against the zero-shot baselines from Table 2. ¹Includes one hard crop (`Naproxen`) where `gemini-3.8-flash` entered an unbounded reasoning loop in its text output even at `max_output_tokens=8192`.*
+*Table 7: Post-training payoff on the Held-Out Test Set (`N = 1,115`) compared against the zero-shot baselines from Table 2.*
 
 These results strongly reinforce the case for **specialized, fine-tuned OCR models** in clinical handwriting workflows:
-1. **Orders-of-Magnitude Latency & Privacy Advantage:** Even with 12 concurrent cloud workers, `gemini-3.8-flash` averaged **`11.80 s` per crop** (`p50 = 13.20 s`, `p95 = 15.18 s`, `p99 = 22.71 s`) and took **`1,104.91 s` (~18.4 min)** for 1,115 crops (`1.01 img/s`). Fine-tuned `PP-OCRv6` completed the same 1,115 crops end-to-end on local Apple M4 Pro MPS in **`7.70 s`** (`6.91 ms/crop`, `144.8 img/s`)—**~143× faster wall-clock throughput** and **~1,708× lower per-crop latency**, with zero patient data leaving the device.
-2. **Fine-Tuning Surpasses Frontier Zero-Shot on Domain Accuracy:** While `gemini-3.8-flash` outperforms zero-shot `PP-OCRv6` (`43.77%` vs. `32.65%` Norm EM), **4.16–6.75 minutes** of hybrid `bfloat16` post-training on Cloud TPU enables the `34.5M`-parameter `PP-OCRv6` to outperform `gemini-3.8-flash`: **`46.91%` vs. `43.77%`** Norm EM (**+3.14 pp**), **`25.47%` vs. `42.10%`** CER (**-16.63 pp**), and **`42.36%` vs. `21.26%`** Word Accuracy (**+21.10 pp**), while matching Raw EM (`37.58%` vs. `37.85%`).
-3. **Failure-Mode Safety:** On ambiguous handwritten strokes, `gemini-3.8-flash` either substitutes plausible English words (`"Bishop"`, `"for a few"`, `"proposing"`) or can enter verbose reasoning loops, whereas CTC-based `PP-OCRv6` produces bounded, deterministic character alignments.
+1. **Orders-of-Magnitude Latency & Privacy Advantage:** Even with 12 concurrent cloud workers, `gemini-3.8-flash` averaged **`21.02 s` per crop** (`p50 = 15.52 s`, `p95 = 50.22 s`, `p99 = 53.85 s`) and took **`1,974.59 s` (~32.9 min)** for 1,115 crops (`0.56 img/s`). Fine-tuned `PP-OCRv6` completed the same 1,115 crops end-to-end on local Apple M4 Pro MPS in **`7.70 s`** (`6.91 ms/crop`, `144.8 img/s`)—**~256× faster wall-clock throughput** and **~3,042× lower per-crop latency**, with zero patient data leaving the device.
+2. **Fine-Tuning Surpasses Frontier Zero-Shot on Domain Accuracy:** While `gemini-3.8-flash` outperforms zero-shot `PP-OCRv6` (`44.04%` vs. `32.65%` Norm EM), **4.16–6.75 minutes** of hybrid `bfloat16` post-training on Cloud TPU enables the `34.5M`-parameter `PP-OCRv6` to outperform `gemini-3.8-flash`: **`46.91%` vs. `44.04%`** Norm EM (**+2.87 pp**), **`25.47%` vs. `30.23%`** CER (**-4.76 pp**), and **`42.36%` vs. `36.38%`** Word Accuracy (**+5.98 pp**), while matching Raw EM (`37.58%` vs. `37.85%`).
+3. **Failure-Mode Safety:** On ambiguous handwritten strokes, `gemini-3.8-flash` can substitute plausible English words (`"Bishop"` for `"Biscor"`, `"for a few"` for `"Farofew"`), whereas CTC-based `PP-OCRv6` produces deterministic character alignments grounded strictly in stroke features.
 4. **Complementary Teacher–Student Synergy:** Rather than replacing specialized OCR at inference time, frontier VLMs are best used **offline** (for pseudo-labeling, hard-example mining, and synthetic prescription generation to close `PP-OCRv6`'s ~15 pp Validation→Test generalization gap) while deploying fine-tuned `PP-OCRv6` at the clinical edge.
 
 ---

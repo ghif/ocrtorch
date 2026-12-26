@@ -6,9 +6,10 @@ import numpy as np
 from PIL import Image
 import torch
 
+from ocrtorch.cli.predict import _parse_target_fields, build_parser
 from ocrtorch.models.ppocrv6 import PP_OCRv6MediumRec
 from ocrtorch.models.ppocrv6_det import PP_OCRv6MediumDet
-from ocrtorch.pipeline.engine import OCRPipeline, RoutedOCRRecognizer, match_box_to_roi
+from ocrtorch.pipeline.engine import PAGE3_TARGET_FIELDS, OCRPipeline, RoutedOCRRecognizer, match_box_to_roi
 
 
 def _constant_rec_model(target_token_id: int, num_classes: int = 6) -> PP_OCRv6MediumRec:
@@ -84,5 +85,65 @@ def test_ocr_pipeline_process_page_smoke():
     result = pipeline.process_page(img, page_id="page3")
     assert result.page_id == "page3"
     assert result.original_size == (128, 128)
+    assert result.t_uvdoc_ms == 0.0
     assert result.t_det_ms >= 0.0
     assert result.t_total_ms >= 0.0
+
+
+def test_routed_recognizer_all_tier1_fields():
+    tier1_fields = sorted(PAGE3_TARGET_FIELDS)
+    assert len(tier1_fields) == 10
+    recognizer = RoutedOCRRecognizer(
+        base_model=_constant_rec_model(target_token_id=1),
+        characters=["a", "b", "c", "d", "e"],
+        device="cpu",
+        page3_model=_constant_rec_model(target_token_id=2),
+    )
+    crops = [Image.new("RGB", (64, 24), color=(255, 255, 255)) for _ in tier1_fields]
+    texts, _, routes = recognizer.recognize_crops(crops, page_id="page3", fields=tier1_fields)
+    assert all(r == "page3_finetuned" for r in routes)
+    assert all(t == "b" for t in texts)
+
+
+def test_ocr_pipeline_uvdoc_and_process_book():
+    class StubUVDoc:
+        def __init__(self):
+            self.calls = 0
+
+        def dewarp(self, image_input):
+            self.calls += 1
+            return np.full((96, 96, 3), 255, dtype=np.uint8)
+
+    uvdoc = StubUVDoc()
+    pipeline = OCRPipeline(
+        det_model=PP_OCRv6MediumDet(),
+        recognizer=RoutedOCRRecognizer(
+            base_model=_constant_rec_model(target_token_id=1),
+            characters=["a", "b", "c", "d", "e"],
+            device="cpu",
+            page3_model=_constant_rec_model(target_token_id=2),
+        ),
+        uvdoc=uvdoc,  # type: ignore[arg-type]
+    )
+    pages = [
+        ("page1", Image.new("RGB", (128, 128), color=(255, 255, 255))),
+        ("page3", Image.new("RGB", (128, 128), color=(255, 255, 255))),
+    ]
+    results = pipeline.process_book(pages)
+    assert len(results) == 2
+    assert uvdoc.calls == 2
+    assert results[0].original_size == (96, 96)
+    assert results[1].t_uvdoc_ms >= 0.0
+
+
+def test_predict_cli_uvdoc_and_target_fields_flags():
+    parser = build_parser()
+    args = parser.parse_args([
+        "--image", "page3.jpg",
+        "--inference-yaml", "inference.yml",
+        "--uvdoc",
+        "--target-fields", "dates,hemoglobin,weight",
+    ])
+    assert args.uvdoc is True
+    assert _parse_target_fields(args.target_fields) == frozenset({"dates", "hemoglobin", "weight"})
+    assert _parse_target_fields(None) == PAGE3_TARGET_FIELDS
