@@ -174,15 +174,34 @@ ratio: 48-52
 RxHandBD captures authentic noisy clinical prescriptions; we track both character-level edit distance (CER) and exact word match metrics.
 -->
 ---
-layout: media-frame
+layout: default-dark
 eyebrow: 04 · Methodology
 title: "Computer Vision Fine-Tuning Paradigms: A Taxonomy"
-subtitle: Choosing between linear probing, full fine-tuning, and parameter-efficient adaptation
-image: /assets/images/cv-finetuning-taxonomy.png
+subtitle: Why Full Fine-Tuning with Frozen BatchNorm is preferred for clinical handwriting OCR
 ---
 
+<div class="flex flex-col gap-3.5 h-full">
+  <div class="flex-1 min-h-0 rounded-[14px] bg-[#0B0D0F] border border-[#282C34] p-2 flex items-center justify-center overflow-hidden">
+    <img src="/assets/images/cv-finetuning-simple.png" alt="Comparison of Linear Probing, Full Fine-Tuning, and PEFT/LoRA" class="max-w-full max-h-full object-contain rounded-[8px]" />
+  </div>
+  <div class="grid grid-cols-3 gap-3.5 flex-shrink-0">
+    <div class="rounded-[12px] bg-[#111315] border border-[#282C34] border-l-2 border-l-[#4285F4] px-4 py-3">
+      <div class="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8AB4F8] font-semibold mb-1">01 · Domain Shift</div>
+      <div class="text-[12px] leading-[1.4] text-[#E8EAED]">Early conv &amp; sequence layers must adapt from printed text to cursive prescription strokes — updating only the head isn't enough.</div>
+    </div>
+    <div class="rounded-[12px] bg-[#111315] border border-[#282C34] border-l-2 border-l-[#34A853] px-4 py-3">
+      <div class="font-mono text-[10px] uppercase tracking-[0.12em] text-[#81C995] font-semibold mb-1">02 · Compact 34.5M Model</div>
+      <div class="text-[12px] leading-[1.4] text-[#E8EAED]">Unlike billion-param VLMs, the full model fits easily on a single accelerator — LoRA saves little memory while restricting capacity.</div>
+    </div>
+    <div class="rounded-[12px] bg-[#111315] border border-[#282C34] border-l-2 border-l-[#FBBC04] px-4 py-3">
+      <div class="font-mono text-[10px] uppercase tracking-[0.12em] text-[#FDD663] font-semibold mb-1">03 · Frozen BatchNorm</div>
+      <div class="text-[12px] leading-[1.4] text-[#E8EAED]">Locking running stats in eval mode prevents variance drift on small, noisy minibatches while keeping weights adaptable.</div>
+    </div>
+  </div>
+</div>
+
 <!--
-Because RxHandBD represents significant domain shift on handwriting strokes, full fine-tuning with frozen BatchNorm stats works best.
+Because clinical handwriting represents a large domain shift from printed text and the model is compact (34.5M params), full fine-tuning with frozen BatchNorm stats gives the best accuracy without memory pressure.
 -->
 ---
 layout: split-two
